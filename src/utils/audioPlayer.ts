@@ -15,7 +15,8 @@ export class UniversalSpeechEngine {
     text: string,
     lang: 'bn' | 'en' = 'bn',
     onStart?: () => void,
-    onEnd?: () => void
+    onEnd?: () => void,
+    options?: { rate?: number; pitch?: number }
   ): Promise<void> {
     this.stop();
     onStart?.();
@@ -26,11 +27,15 @@ export class UniversalSpeechEngine {
       return;
     }
 
+    const rate = typeof options?.rate === 'number' ? Math.max(0.5, Math.min(1.5, options.rate)) : 0.95;
+    const pitch = typeof options?.pitch === 'number' ? Math.max(0.5, Math.min(1.5, options.pitch)) : 1.0;
+
     // Tier 1: Check Pre-Rendered Native Voice Bank (Instant zero-latency native audio)
     const preRenderedUri = getBengaliAudioUri(cleanText);
     if (preRenderedUri) {
       try {
         const audio = new Audio(preRenderedUri);
+        audio.playbackRate = rate;
         this.currentAudio = audio;
 
         audio.onended = () => {
@@ -40,7 +45,7 @@ export class UniversalSpeechEngine {
 
         audio.onerror = () => {
           console.warn('Pre-rendered audio playback failed, falling back to Web Speech API');
-          this.speakWithSpeechSynthesis(cleanText, lang, onEnd);
+          this.speakWithSpeechSynthesis(cleanText, lang, onEnd, rate, pitch);
         };
 
         await audio.play();
@@ -51,13 +56,15 @@ export class UniversalSpeechEngine {
     }
 
     // Tier 2: Web Speech API Fallback
-    this.speakWithSpeechSynthesis(cleanText, lang, onEnd);
+    this.speakWithSpeechSynthesis(cleanText, lang, onEnd, rate, pitch);
   }
 
   private static speakWithSpeechSynthesis(
     cleanText: string,
     lang: 'bn' | 'en',
-    onEnd?: () => void
+    onEnd?: () => void,
+    rate = 0.95,
+    pitch = 1.0
   ): void {
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       try {
@@ -66,8 +73,8 @@ export class UniversalSpeechEngine {
 
         const utterance = new SpeechSynthesisUtterance(cleanText);
         utterance.lang = lang === 'bn' ? 'bn-BD' : 'en-US';
-        utterance.rate = 0.95;
-        utterance.pitch = 1.0;
+        utterance.rate = rate;
+        utterance.pitch = pitch;
 
         const voices = window.speechSynthesis.getVoices();
         if (voices && voices.length > 0) {

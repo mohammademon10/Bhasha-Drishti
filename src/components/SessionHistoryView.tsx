@@ -5,152 +5,12 @@ import {
   CheckCircle2, AlertTriangle, FileDown, Check
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
+import { useAppState, ConsultationRecord } from '../context/AppStateContext';
 import { UniversalSpeechEngine } from '../utils/audioPlayer';
-
-interface ConsultationRecord {
-  id: string;
-  patientId: string;
-  date: string;
-  time: string;
-  duration: string;
-  phrasesCount: number;
-  department: string;
-  status: 'Completed' | 'Triage In Progress' | 'Urgent Review';
-  dialogue: {
-    speaker: 'patient' | 'doctor';
-    textBn: string;
-    textEn: string;
-    tokens?: string[];
-    timestamp: string;
-  }[];
-}
-
-const INITIAL_SESSIONS: ConsultationRecord[] = [
-  {
-    id: 'SES-2026-8921',
-    patientId: 'PT-BDSL-8921',
-    date: '19 November 2026',
-    time: '10:14 AM',
-    duration: '4m 32s',
-    phrasesCount: 5,
-    department: 'General Medicine / Neurology',
-    status: 'Completed',
-    dialogue: [
-      {
-        speaker: 'patient',
-        textBn: 'আমার প্রচণ্ড মাথা ব্যথা করছে, আমি ডাক্তার দেখাতে চাই।',
-        textEn: 'I have a severe headache, I want to see a doctor.',
-        tokens: ['আমি', 'মাথা', 'ব্যথা'],
-        timestamp: '10:14 AM'
-      },
-      {
-        speaker: 'doctor',
-        textBn: 'আপনার অ্যাপয়েন্টমেন্ট নম্বর কত?',
-        textEn: 'What is your appointment number?',
-        timestamp: '10:15 AM'
-      },
-      {
-        speaker: 'patient',
-        textBn: 'আমার নম্বর ৪২, অনুগ্রহ করে প্রেসার পরীক্ষা করুন।',
-        textEn: 'My number is 42, please check my blood pressure.',
-        tokens: ['নম্বর', 'রক্তচাপ', 'পরীক্ষা'],
-        timestamp: '10:16 AM'
-      },
-      {
-        speaker: 'doctor',
-        textBn: 'অনুগ্রহ করে চেয়ারে সোজা হয়ে বসুন, আমি আপনার রক্তচাপ মেপে দেব।',
-        textEn: 'Please sit upright in the chair; I will check your blood pressure.',
-        timestamp: '10:17 AM'
-      },
-      {
-        speaker: 'patient',
-        textBn: 'আপনাকে অসংখ্য ধন্যবাদ, আমি এখন আগের চেয়ে ভালো বোধ করছি।',
-        textEn: 'Thank you very much, I feel much better than before.',
-        tokens: ['ধন্যবাদ', 'ভালো'],
-        timestamp: '10:18 AM'
-      }
-    ]
-  },
-  {
-    id: 'SES-2026-8920',
-    patientId: 'PT-BDSL-8920',
-    date: '19 November 2026',
-    time: '09:42 AM',
-    duration: '2m 15s',
-    phrasesCount: 3,
-    department: 'Emergency Triage & ICU',
-    status: 'Urgent Review',
-    dialogue: [
-      {
-        speaker: 'patient',
-        textBn: 'জরুরি সাহায্য প্রয়োজন! রোগীর তীব্র শ্বাসকষ্ট হচ্ছে।',
-        textEn: 'Emergency assistance required! Patient is experiencing severe respiratory distress.',
-        tokens: ['জরুরি', 'সাহায্য', '呼吸'],
-        timestamp: '09:42 AM'
-      },
-      {
-        speaker: 'doctor',
-        textBn: 'জরুরি অক্সিজেন মাস্ক পরিয়ে দিন এবং ইসিজি মনিটর চালু করুন।',
-        textEn: 'Administer emergency oxygen mask immediately and initiate ECG monitor.',
-        timestamp: '09:43 AM'
-      }
-    ]
-  },
-  {
-    id: 'SES-2026-8919',
-    patientId: 'PT-BDSL-8919',
-    date: '18 November 2026',
-    time: '04:15 PM',
-    duration: '6m 10s',
-    phrasesCount: 4,
-    department: 'Hospital Pharmacy',
-    status: 'Completed',
-    dialogue: [
-      {
-        speaker: 'patient',
-        textBn: 'আমি এই ওষুধটি কখন এবং কীভাবে খাবো?',
-        textEn: 'When and how should I take this medication?',
-        tokens: ['ওষুধ', 'কখন', 'খাবো'],
-        timestamp: '04:15 PM'
-      },
-      {
-        speaker: 'doctor',
-        textBn: 'এই ট্যাবলেটটি প্রতিদিন সকালে ও রাতে ভরা পেটে খাবেন।',
-        textEn: 'Take this tablet twice daily, morning and night, after meals.',
-        timestamp: '04:16 PM'
-      }
-    ]
-  },
-  {
-    id: 'SES-2026-8918',
-    patientId: 'PT-BDSL-8918',
-    date: '18 November 2026',
-    time: '02:30 PM',
-    duration: '3m 45s',
-    phrasesCount: 3,
-    department: 'Diagnostic & Nursing Station',
-    status: 'Completed',
-    dialogue: [
-      {
-        speaker: 'patient',
-        textBn: 'দয়া করে আমার রক্তচাপ পরীক্ষা করুন।',
-        textEn: 'Please check my blood pressure.',
-        tokens: ['রক্তচাপ', 'পরীক্ষা'],
-        timestamp: '02:30 PM'
-      },
-      {
-        speaker: 'doctor',
-        textBn: 'আপনার রক্তচাপ স্বাভাবিক: ১২০/৮০ mmHg।',
-        textEn: 'Your blood pressure is normal: 120/80 mmHg.',
-        timestamp: '02:32 PM'
-      }
-    ]
-  }
-];
 
 export const SessionHistoryView: React.FC = () => {
   const { t } = useLanguage();
-  const [sessions, setSessions] = useState<ConsultationRecord[]>(INITIAL_SESSIONS);
+  const { sessions, deleteSession, settings } = useAppState();
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedDept, setSelectedDept] = useState<string>('All');
   const [selectedSession, setSelectedSession] = useState<ConsultationRecord | null>(null);
@@ -176,7 +36,7 @@ export const SessionHistoryView: React.FC = () => {
 
   const handleDeleteSession = (id: string) => {
     if (confirm(t('আপনি কি নিশ্চিত যে এই সেশন হিস্ট্রি লগ মুছে ফেলতে চান?', 'Are you sure you want to delete this session record?'))) {
-      setSessions(prev => prev.filter(s => s.id !== id));
+      deleteSession(id);
       if (selectedSession?.id === id) {
         setSelectedSession(null);
       }
@@ -462,7 +322,24 @@ export const SessionHistoryView: React.FC = () => {
                         {isPatient ? <User className="w-3.5 h-3.5" /> : <Stethoscope className="w-3.5 h-3.5" />}
                         <span>{isPatient ? t('রোগীর ইশারা (BdSL অনুবাদ)', 'Patient (BdSL Translated)') : t('চিকিৎসকের বার্তা', 'Physician Message')}</span>
                       </span>
-                      <span className="text-offwhite-400">{msg.timestamp}</span>
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={() =>
+                            UniversalSpeechEngine.speak(
+                              msg.textBn,
+                              'bn',
+                              undefined,
+                              undefined,
+                              { rate: settings.speechRate, pitch: settings.speechPitch }
+                            )
+                          }
+                          className="p-1 rounded hover:bg-obsidian-800 text-crimson-300"
+                          title={t('শুনুন', 'Play Audio')}
+                        >
+                          <Volume2 className="w-3.5 h-3.5" />
+                        </button>
+                        <span className="text-offwhite-400">{msg.timestamp}</span>
+                      </div>
                     </div>
 
                     <p className="text-sm font-bold text-offwhite-100 font-bengali">

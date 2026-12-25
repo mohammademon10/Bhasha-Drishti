@@ -1,12 +1,13 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   Stethoscope, Send, Download, Sparkles, CheckCircle2, 
   HelpCircle, ChevronRight, User, Hospital, Volume2, ArrowRight,
-  Clock, ShieldAlert, FileText, Check, Plus, Printer, FileDown
+  Clock, ShieldAlert, FileText, Check, Plus, Printer, FileDown, Loader2
 } from 'lucide-react';
 import { DOCTOR_PRESETS, DoctorPreset, BDSL_W60_CLASSES } from '../data/bdslLexicon';
 import { UniversalSpeechEngine } from '../utils/audioPlayer';
 import { useLanguage } from '../context/LanguageContext';
+import { useAppState } from '../context/AppStateContext';
 
 interface ConsultationMessage {
   id: string;
@@ -21,9 +22,12 @@ interface ConsultationMessage {
 
 export const SmartHospitalDeskView: React.FC = () => {
   const { language, t } = useLanguage();
+  const { settings, deskHandoff, consumeDeskHandoff, logDialogueEntry } = useAppState();
 
   const [selectedPreset, setSelectedPreset] = useState<DoctorPreset>(DOCTOR_PRESETS[0]);
   const [customInput, setCustomInput] = useState<string>('');
+  const [isTranslating, setIsTranslating] = useState<boolean>(false);
+  const [translationSource, setTranslationSource] = useState<'preset' | 'gemini' | 'local_lexicon'>('preset');
   const [messages, setMessages] = useState<ConsultationMessage[]>([
     {
       id: 'm1',
@@ -52,52 +56,150 @@ export const SmartHospitalDeskView: React.FC = () => {
 
   const currentSigns = selectedPreset.signs;
 
-  const handleSendCustomMessage = () => {
-    if (!customInput.trim()) return;
-
-    const words = customInput.trim().split(/\s+/);
-    const generatedSigns = words.map((word) => {
-      const match = BDSL_W60_CLASSES.find(c => c.labelBn.includes(word) || word.includes(c.labelBn));
+  const buildLocalDecomposition = (text: string) => {
+    const words = text.trim().split(/\s+/).filter(Boolean);
+    return words.map((word) => {
+      const match = BDSL_W60_CLASSES.find((c) => c.labelBn.includes(word) || word.includes(c.labelBn));
       return {
         glossBn: match ? match.labelBn : word,
         glossEn: match ? match.glossEn : 'DIRECT SIGN',
         instructionBn: match ? match.descriptionBn : 'স্বাভাবিক গতিতে মুখের সামনে হাত রেখে স্পষ্টভাবে ইঙ্গিত করুন',
         instructionEn: 'Perform clear manual sign gesture with open posture',
         handshape: 'flat_palm' as const,
-        direction: 'Forward'
+        direction: 'Forward',
       };
     });
+  };
+
+  // Receive handoff messages from Phrasebook or Live Translator
+  useEffect(() => {
+    if (!deskHandoff) return;
+
+    const generatedSigns = buildLocalDecomposition(deskHandoff.bengaliText);
+    const handoffPreset: DoctorPreset = {
+      id: `handoff_${deskHandoff.timestamp || Date.now()}`,
+      bengaliText: deskHandoff.bengaliText,
+      englishText: deskHandoff.englishText,
+      department: deskHandoff.department,
+      signs: generatedSigns,
+    };
+
+    setSelectedPreset(handoffPreset);
+    setActiveSignIndex(0);
+    setTranslationSource('local_lexicon');
+
+    const newMsg: ConsultationMessage = {
+      id: `m_${deskHandoff.timestamp || Date.now()}`,
+      sender: deskHandoff.sender,
+      textBn: deskHandoff.bengaliText,
+      textEn: deskHandoff.englishText,
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      department: deskHandoff.department,
+      urgency: deskHandoff.urgency || 'Normal',
+      glossTokens: deskHandoff.glossTokens || generatedSigns.map((s) => s.glossBn),
+    };
+
+    setMessages((prev) => [...prev, newMsg]);
+    logDialogueEntry({
+      speaker: deskHandoff.sender,
+      textBn: deskHandoff.bengaliText,
+      textEn: deskHandoff.englishText,
+      department: deskHandoff.department,
+      urgency: deskHandoff.urgency,
+      tokens: newMsg.glossTokens,
+    });
+
+    if (settings.autoSpeak) {
+      UniversalSpeechEngine.speak(
+        deskHandoff.bengaliText,
+        'bn',
+        () => setIsSpeaking(true),
+        () => setIsSpeaking(false),
+        { rate: settings.speechRate, pitch: settings.speechPitch }
+      );
+    }
+
+    consumeDeskHandoff();
+  }, [deskHandoff, consumeDeskHandoff, logDialogueEntry, settings.autoSpeak, settings.speechPitch, settings.speechRate]);
+
+  const handleSendCustomMessage = async () => {
+    const text = customInput.trim();
+    if (!text || isTranslating) return;
+
+    setIsTranslating(true);
+    let englishText = 'Doctor clinical directive (local lexicon decomposition)';
+    let department = 'Clinical Consultation';
+    let generatedSigns = buildLocalDecomposition(text);
+    let usedSource: 'gemini' | 'local_lexicon' = 'local_lexicon';
+
+    try {
+      const res = await fetch('/api/translate-desk', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data?.signs) && data.signs.length > 0) {
+          generatedSigns = data.signs;
+        }
+        if (data?.englishText) englishText = String(data.englishText);
+        if (data?.department) department = String(data.department);
+        usedSource = 'gemini';
+      }
+    } catch {
+      // Offline / missing key fallback uses deterministic lexicon matching above
+    } finally {
+      setIsTranslating(false);
+    }
 
     const newPreset: DoctorPreset = {
       id: `custom_${Date.now()}`,
-      bengaliText: customInput,
-      englishText: 'Doctor clinical directive',
-      department: 'Clinical Consultation',
+      bengaliText: text,
+      englishText,
+      department,
       signs: generatedSigns
     };
 
     setSelectedPreset(newPreset);
+    setActiveSignIndex(0);
+    setTranslationSource(usedSource);
 
     const newMsg: ConsultationMessage = {
       id: `m_${Date.now()}`,
       sender: 'doctor',
-      textBn: customInput,
-      textEn: 'Doctor customized directive',
+      textBn: text,
+      textEn: englishText,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      department: 'Doctor Consultation Desk',
+      department,
       glossTokens: generatedSigns.map(s => s.glossBn)
     };
 
     setMessages(prev => [...prev, newMsg]);
+    logDialogueEntry({
+      speaker: 'doctor',
+      textBn: text,
+      textEn: englishText,
+      department,
+      tokens: newMsg.glossTokens,
+    });
     setCustomInput('');
 
-    // Speak audio
-    UniversalSpeechEngine.speak(customInput, 'bn');
+    if (settings.autoSpeak) {
+      UniversalSpeechEngine.speak(
+        text,
+        'bn',
+        () => setIsSpeaking(true),
+        () => setIsSpeaking(false),
+        { rate: settings.speechRate, pitch: settings.speechPitch }
+      );
+    }
   };
 
   const handleSelectPreset = (preset: DoctorPreset) => {
     setSelectedPreset(preset);
     setActiveSignIndex(0);
+    setTranslationSource('preset');
 
     const newMsg: ConsultationMessage = {
       id: `m_${Date.now()}`,
@@ -110,9 +212,23 @@ export const SmartHospitalDeskView: React.FC = () => {
     };
 
     setMessages(prev => [...prev, newMsg]);
+    logDialogueEntry({
+      speaker: 'doctor',
+      textBn: preset.bengaliText,
+      textEn: preset.englishText,
+      department: preset.department,
+      tokens: newMsg.glossTokens,
+    });
 
-    // Speak audio
-    UniversalSpeechEngine.speak(preset.bengaliText, 'bn');
+    if (settings.autoSpeak) {
+      UniversalSpeechEngine.speak(
+        preset.bengaliText,
+        'bn',
+        () => setIsSpeaking(true),
+        () => setIsSpeaking(false),
+        { rate: settings.speechRate, pitch: settings.speechPitch }
+      );
+    }
   };
 
   const [exportedPdf, setExportedPdf] = useState<boolean>(false);
@@ -384,7 +500,8 @@ export const SmartHospitalDeskView: React.FC = () => {
       text, 
       'bn', 
       () => setIsSpeaking(true), 
-      () => setIsSpeaking(false)
+      () => setIsSpeaking(false),
+      { rate: settings.speechRate, pitch: settings.speechPitch }
     );
   };
 
@@ -536,11 +653,19 @@ export const SmartHospitalDeskView: React.FC = () => {
                 />
                 <button
                   onClick={handleSendCustomMessage}
-                  className="btn-royal-aurora px-5 py-3 rounded-2xl font-bold text-xs flex items-center gap-2 transition shadow-lg shadow-aurora-rose/20"
+                  disabled={isTranslating}
+                  className="btn-royal-aurora px-5 py-3 rounded-2xl font-bold text-xs flex items-center gap-2 transition shadow-lg shadow-aurora-rose/20 disabled:opacity-60"
                 >
-                  <Send className="w-3.5 h-3.5" />
-                  <span>{t('সাইন করুন', 'Translate')}</span>
+                  {isTranslating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
+                  <span>{isTranslating ? t('অনুবাদ হচ্ছে...', 'Translating...') : t('সাইন করুন', 'Translate')}</span>
                 </button>
+              </div>
+              <div className="text-[10px] font-mono text-offwhite-400 mt-2">
+                {translationSource === 'gemini'
+                  ? t('সোর্স: Gemini AI ডিকম্পোজিশন', 'Source: Gemini AI decomposition')
+                  : translationSource === 'local_lexicon'
+                  ? t('সোর্স: লোকাল BdSLW60 লেক্সিকন (GEMINI_API_KEY সেট করলে লাইভ AI সক্রিয় হবে)', 'Source: Local BdSLW60 lexicon (set GEMINI_API_KEY for live AI)')
+                  : t('সোর্স: যাচাইকৃত ক্লিনিক্যাল প্রিসেট', 'Source: Clinical preset')}
               </div>
             </div>
           </div>

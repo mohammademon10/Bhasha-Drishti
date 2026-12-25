@@ -4,38 +4,42 @@ import {
   Info, Check, Trash2, Sliders, Smartphone, CheckCircle2
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
+import { useAppState } from '../context/AppStateContext';
 import { UniversalSpeechEngine } from '../utils/audioPlayer';
 
 export const SettingsView: React.FC = () => {
   const { language, setLanguage, t } = useLanguage();
+  const { settings, updateSettings, resetSettings, resetSessions, apiHealth, refreshApiHealth } = useAppState();
 
-  const [speechRate, setSpeechRate] = useState<number>(0.95);
-  const [speechPitch, setSpeechPitch] = useState<number>(1.0);
-  const [autoSpeak, setAutoSpeak] = useState<boolean>(true);
-  const [mirrorCamera, setMirrorCamera] = useState<boolean>(true);
-  const [showSkeleton, setShowSkeleton] = useState<boolean>(true);
-  const [highContrast, setHighContrast] = useState<boolean>(false);
-  const [largeText, setLargeText] = useState<boolean>(false);
   const [testingVoice, setTestingVoice] = useState<boolean>(false);
   const [savedSuccess, setSavedSuccess] = useState<boolean>(false);
+
+  const flashSaved = () => {
+    setSavedSuccess(true);
+    setTimeout(() => setSavedSuccess(false), 1800);
+  };
 
   const handleTestSpeech = () => {
     setTestingVoice(true);
     UniversalSpeechEngine.speak(
-      language === 'bn' 
+      language === 'bn'
         ? 'ভাষা দৃষ্টি প্ল্যাটফর্মে আপনাকে স্বাগতম। বাংলা ভয়েস সিন্থেসিস সফলভাবে কাজ করছে।'
         : 'Welcome to Bhasha Drishti. Voice synthesis is functioning normally.',
       language,
       () => setTestingVoice(true),
-      () => setTestingVoice(false)
+      () => setTestingVoice(false),
+      { rate: settings.speechRate, pitch: settings.speechPitch }
     );
   };
 
   const handleClearCache = () => {
-    if (confirm(t('আপনি কি লোকাল সেটিংস ও হিস্ট্রি ক্যাশ মুছে ফেলতে চান?', 'Do you want to reset local preferences?'))) {
-      localStorage.removeItem('bhasha_drishti_fav_phrases');
-      setSavedSuccess(true);
-      setTimeout(() => setSavedSuccess(false), 2000);
+    if (confirm(t('আপনি কি লোকাল সেটিংস ও হিস্ট্রি ক্যাশ মুছে ফেলতে চান?', 'Do you want to reset local preferences and session logs?'))) {
+      try {
+        localStorage.removeItem('bhasha_drishti_fav_phrases');
+      } catch {}
+      resetSettings();
+      resetSessions();
+      flashSaved();
     }
   };
 
@@ -110,12 +114,29 @@ export const SettingsView: React.FC = () => {
             <div className="flex items-center justify-between pt-1">
               <span className="text-xs text-offwhite-300 font-mono">{t('লার্জ টাইপোগ্রাফি:', 'Large Typography:')}</span>
               <button
-                onClick={() => setLargeText(!largeText)}
+                onClick={() => {
+                  updateSettings({ largeText: !settings.largeText });
+                  flashSaved();
+                }}
                 className={`px-3 py-1 rounded-lg text-xs font-mono font-bold transition ${
-                  largeText ? 'bg-crimson-800 text-offwhite-100' : 'bg-obsidian-850 text-offwhite-400'
+                  settings.largeText ? 'bg-crimson-800 text-offwhite-100' : 'bg-obsidian-850 text-offwhite-400'
                 }`}
               >
-                {largeText ? 'ACTIVE' : 'OFF'}
+                {settings.largeText ? 'ACTIVE' : 'OFF'}
+              </button>
+            </div>
+            <div className="flex items-center justify-between pt-1">
+              <span className="text-xs text-offwhite-300 font-mono">{t('হাই কনট্রাস্ট:', 'High Contrast:')}</span>
+              <button
+                onClick={() => {
+                  updateSettings({ highContrast: !settings.highContrast });
+                  flashSaved();
+                }}
+                className={`px-3 py-1 rounded-lg text-xs font-mono font-bold transition ${
+                  settings.highContrast ? 'bg-crimson-800 text-offwhite-100' : 'bg-obsidian-850 text-offwhite-400'
+                }`}
+              >
+                {settings.highContrast ? 'ACTIVE' : 'OFF'}
               </button>
             </div>
           </div>
@@ -133,21 +154,38 @@ export const SettingsView: React.FC = () => {
           <div className="p-4 rounded-2xl bg-obsidian-950 border border-crimson-800/30 space-y-3">
             <div className="flex items-center justify-between text-xs font-mono">
               <span className="text-offwhite-100 font-bold">{t('কথার গতি (Speech Rate):', 'Speech Rate:')}</span>
-              <span className="text-crimson-400 font-bold">{speechRate}x</span>
+              <span className="text-crimson-400 font-bold">{settings.speechRate.toFixed(2)}x</span>
             </div>
             <input
               type="range"
               min="0.75"
               max="1.25"
               step="0.05"
-              value={speechRate}
-              onChange={(e) => setSpeechRate(parseFloat(e.target.value))}
+              value={settings.speechRate}
+              onChange={(e) => {
+                updateSettings({ speechRate: parseFloat(e.target.value) });
+                flashSaved();
+              }}
               className="w-full accent-crimson-600 cursor-pointer"
             />
             <div className="flex justify-between text-[10px] text-offwhite-400 font-mono">
               <span>0.75x (ধীর)</span>
               <span>1.0x (স্বাভাবিক)</span>
               <span>1.25x (দ্রুত)</span>
+            </div>
+            <div className="flex items-center justify-between pt-2 border-t border-crimson-800/20">
+              <span className="text-xs text-offwhite-300 font-mono">{t('অটো-স্পিক (Auto Speak):', 'Auto Speak:')}</span>
+              <button
+                onClick={() => {
+                  updateSettings({ autoSpeak: !settings.autoSpeak });
+                  flashSaved();
+                }}
+                className={`px-3 py-1 rounded-lg text-xs font-mono font-bold transition ${
+                  settings.autoSpeak ? 'bg-crimson-800 text-offwhite-100' : 'bg-obsidian-850 text-offwhite-400'
+                }`}
+              >
+                {settings.autoSpeak ? 'ON' : 'OFF'}
+              </button>
             </div>
           </div>
 
@@ -185,12 +223,15 @@ export const SettingsView: React.FC = () => {
               <div className="text-[11px] text-offwhite-400">{t('সেলফি ক্যামেরার মতো অনুভূমিক ফ্লিপ', 'Flip horizontal preview')}</div>
             </div>
             <button
-              onClick={() => setMirrorCamera(!mirrorCamera)}
+              onClick={() => {
+                updateSettings({ mirrorCamera: !settings.mirrorCamera });
+                flashSaved();
+              }}
               className={`px-3 py-1.5 rounded-xl text-xs font-mono font-bold transition ${
-                mirrorCamera ? 'bg-crimson-800 text-offwhite-100' : 'bg-obsidian-850 text-offwhite-400'
+                settings.mirrorCamera ? 'bg-crimson-800 text-offwhite-100' : 'bg-obsidian-850 text-offwhite-400'
               }`}
             >
-              {mirrorCamera ? 'ON' : 'OFF'}
+              {settings.mirrorCamera ? 'ON' : 'OFF'}
             </button>
           </div>
 
@@ -200,12 +241,15 @@ export const SettingsView: React.FC = () => {
               <div className="text-[11px] text-offwhite-400">{t('ক্যানভাসে ৪২ পয়েন্টের ট্র্যাকিং গ্রিড', 'Draw 42 skeletal keypoints')}</div>
             </div>
             <button
-              onClick={() => setShowSkeleton(!showSkeleton)}
+              onClick={() => {
+                updateSettings({ showSkeleton: !settings.showSkeleton });
+                flashSaved();
+              }}
               className={`px-3 py-1.5 rounded-xl text-xs font-mono font-bold transition ${
-                showSkeleton ? 'bg-crimson-800 text-offwhite-100' : 'bg-obsidian-850 text-offwhite-400'
+                settings.showSkeleton ? 'bg-crimson-800 text-offwhite-100' : 'bg-obsidian-850 text-offwhite-400'
               }`}
             >
-              {showSkeleton ? 'ON' : 'OFF'}
+              {settings.showSkeleton ? 'ON' : 'OFF'}
             </button>
           </div>
         </div>
@@ -251,11 +295,26 @@ export const SettingsView: React.FC = () => {
       </div>
 
       {/* Section 5: System & Model Info */}
-      <div className="p-5 rounded-2xl bg-obsidian-950 border border-crimson-800/30 text-xs font-mono text-offwhite-400 space-y-1">
-        <div className="text-offwhite-100 font-bold font-sans text-sm">
-          Bhasha-Drishti (ভাষা দৃষ্টি) • SmartHospital AI Edition
+      <div className="p-5 rounded-2xl bg-obsidian-950 border border-crimson-800/30 text-xs font-mono text-offwhite-400 space-y-1.5">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div className="text-offwhite-100 font-bold font-sans text-sm">
+            Bhasha-Drishti (ভাষা দৃষ্টি) • SmartHospital AI Edition
+          </div>
+          <button
+            onClick={refreshApiHealth}
+            className="px-2.5 py-1 rounded-lg bg-obsidian-850 hover:bg-obsidian-800 text-crimson-300 border border-crimson-800/30 text-[11px] transition"
+          >
+            {t('API স্ট্যাটাস রিফ্রেশ', 'Check AI API')}
+          </button>
         </div>
-        <div>Engine Version: v1.4.2-bdslw60 | PyTorch + ONNX Runtime Web</div>
+        <div>
+          Live AI Backend:{' '}
+          <strong className={apiHealth.modelLoaded ? 'text-emerald-400' : 'text-amber-300'}>
+            {apiHealth.modelLoaded
+              ? `CONNECTED (${apiHealth.provider} • ${apiHealth.geminiModel})`
+              : `STANDBY (${apiHealth.provider} — set GEMINI_API_KEY on Vercel)`}
+          </strong>
+        </div>
         <div>Lead Architect & Builder: <strong className="text-crimson-400">MD. Emon Hossain</strong> (Team Tensor_Titan)</div>
         <div>Domain: HealthSphere AI • International AI Builders Congress 2026</div>
       </div>

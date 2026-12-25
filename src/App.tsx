@@ -12,6 +12,7 @@ import { SettingsView } from './components/SettingsView';
 import { DocsPortalView } from './components/DocsPortalView';
 import { ModelInspectorModal } from './components/ModelInspectorModal';
 import { LanguageProvider, useLanguage } from './context/LanguageContext';
+import { AppStateProvider, useAppState } from './context/AppStateContext';
 import { ShieldCheck, Github, Stethoscope } from 'lucide-react';
 
 function AppContent() {
@@ -20,6 +21,7 @@ function AppContent() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState<boolean>(false);
   const [isModelModalOpen, setIsModelModalOpen] = useState<boolean>(false);
   const { t } = useLanguage();
+  const { settings } = useAppState();
 
   // URL Path Synchronization
   useEffect(() => {
@@ -64,7 +66,11 @@ function AppContent() {
   };
 
   return (
-    <div className="min-h-screen bg-obsidian-900 bg-mesh-glow text-offwhite-100 flex font-sans selection:bg-crimson-800 selection:text-offwhite-100">
+    <div
+      className={`min-h-screen bg-obsidian-900 bg-mesh-glow text-offwhite-100 flex font-sans selection:bg-crimson-800 selection:text-offwhite-100 ${
+        settings.largeText ? 'text-[17px]' : ''
+      } ${settings.highContrast ? 'contrast-125' : ''}`}
+    >
       
       {/* 1. Collapsible Desktop Sidebar + Mobile Drawer */}
       <NavigationSidebar 
@@ -90,7 +96,7 @@ function AppContent() {
         {/* Viewport Content */}
         <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-7">
           {currentView === 'dashboard' && <DashboardView onNavigate={handleViewChange} />}
-          {currentView === 'translator' && <LiveTranslatorView />}
+          {currentView === 'translator' && <LiveTranslatorView onNavigate={handleViewChange} />}
           {currentView === 'desk' && <SmartHospitalDeskView />}
           {currentView === 'dictionary' && <SignDictionaryView onNavigate={handleViewChange} />}
           {currentView === 'phrasebook' && <MedicalPhrasebookView onNavigate={handleViewChange} />}
@@ -160,7 +166,9 @@ function AppContent() {
 export default function App() {
   return (
     <LanguageProvider>
-      <AppContent />
+      <AppStateProvider>
+        <AppContent />
+      </AppStateProvider>
     </LanguageProvider>
   );
 }

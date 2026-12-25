@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { UniversalSpeechEngine } from '../utils/audioPlayer';
 import { useLanguage } from '../context/LanguageContext';
+import { useAppState } from '../context/AppStateContext';
 import { AppView } from './NavigationSidebar';
 
 interface MedicalPhrase {
@@ -204,6 +205,7 @@ interface MedicalPhrasebookViewProps {
 
 export const MedicalPhrasebookView: React.FC<MedicalPhrasebookViewProps> = ({ onNavigate }) => {
   const { t } = useLanguage();
+  const { sendToDesk, settings } = useAppState();
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -249,7 +251,8 @@ export const MedicalPhrasebookView: React.FC<MedicalPhrasebookViewProps> = ({ on
       phrase.bengaliText,
       'bn',
       () => setIsSpeakingId(phrase.id),
-      () => setIsSpeakingId(null)
+      () => setIsSpeakingId(null),
+      { rate: settings.speechRate, pitch: settings.speechPitch }
     );
   };
 
@@ -426,7 +429,16 @@ export const MedicalPhrasebookView: React.FC<MedicalPhrasebookViewProps> = ({ on
                   </button>
 
                   <button
-                    onClick={() => onNavigate('desk')}
+                    onClick={() => {
+                      sendToDesk({
+                        sender: phrase.category === 'Symptoms' || phrase.urgency === 'Emergency' ? 'patient' : 'doctor',
+                        bengaliText: phrase.bengaliText,
+                        englishText: phrase.englishText,
+                        department: phrase.department,
+                        urgency: phrase.urgency === 'Emergency' ? 'Urgent Alert' : 'Normal',
+                      });
+                      onNavigate('desk');
+                    }}
                     className="p-2 rounded-xl btn-crimson text-offwhite-100 transition flex items-center space-x-1 text-xs font-bold font-mono"
                     title={t('ডাক্তার ডেস্কে পাঠান', 'Send to 2-Way Desk')}
                   >

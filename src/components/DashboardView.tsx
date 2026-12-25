@@ -5,6 +5,7 @@ import {
   Sparkles, AlertCircle, Cpu, Volume2, UserCheck, ChevronRight
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
+import { useAppState } from '../context/AppStateContext';
 import { AppView } from './NavigationSidebar';
 
 interface DashboardViewProps {
@@ -13,6 +14,7 @@ interface DashboardViewProps {
 
 export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
   const { t } = useLanguage();
+  const { sessions, apiHealth } = useAppState();
 
   const currentDate = new Date().toLocaleDateString('bn-BD', {
     weekday: 'long',
@@ -99,48 +101,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
     }
   ];
 
-  const recentSessions = [
-    {
-      id: 'SES-8921',
-      patientId: 'PT-BDSL-8921',
-      time: '10:14 AM',
-      tokens: ['আমি', 'মাথা', 'ব্যথা'],
-      translatedBn: 'আমার প্রচণ্ড মাথা ব্যথা করছে, আমি ডাক্তার দেখাতে চাই।',
-      department: 'Neurology / General Medicine',
-      urgency: 'Normal',
-      confidence: '96.4%'
-    },
-    {
-      id: 'SES-8920',
-      patientId: 'PT-BDSL-8920',
-      time: '09:42 AM',
-      tokens: ['জরুরি', 'সাহায্য', 'শ্বাসকষ্ট'],
-      translatedBn: 'জরুরি সাহায্য প্রয়োজন! রোগীর তীব্র শ্বাসকষ্ট হচ্ছে।',
-      department: 'Emergency Triage & ICU',
-      urgency: 'Emergency',
-      confidence: '98.2%'
-    },
-    {
-      id: 'SES-8919',
-      patientId: 'PT-BDSL-8919',
-      time: '09:15 AM',
-      tokens: ['ওষুধ', 'কখন', 'খাবো'],
-      translatedBn: 'আমি এই ওষুধটি কখন এবং কীভাবে খাবো?',
-      department: 'Hospital Pharmacy',
-      urgency: 'Normal',
-      confidence: '94.8%'
-    },
-    {
-      id: 'SES-8918',
-      patientId: 'PT-BDSL-8918',
-      time: '08:50 AM',
-      tokens: ['রক্তচাপ', 'পরীক্ষা'],
-      translatedBn: 'দয়া করে আমার রক্তচাপ পরীক্ষা করুন।',
-      department: 'Diagnostic & Nursing',
-      urgency: 'Normal',
-      confidence: '95.1%'
-    }
-  ];
+  const recentSessions = sessions.slice(0, 4).map((s) => {
+    const firstPatient = s.dialogue.find((d) => d.speaker === 'patient') || s.dialogue[0];
+    return {
+      id: s.id,
+      patientId: s.patientId,
+      time: s.time,
+      tokens: firstPatient?.tokens || ['সেশন'],
+      translatedBn: firstPatient?.textBn || '-',
+      department: s.department,
+      urgency: s.status === 'Urgent Review' ? 'Emergency' : 'Normal',
+      confidence: s.id === 'SES-LIVE-CURRENT' ? 'Live' : 'Demo Log',
+    };
+  });
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -165,9 +138,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
             <div className="flex items-center space-x-4 pt-1 text-xs text-offwhite-400 font-mono">
               <span>{currentDate}</span>
               <span>•</span>
-              <span className="text-emerald-400 flex items-center gap-1">
+              <span className={`flex items-center gap-1 ${apiHealth.modelLoaded ? 'text-emerald-400' : 'text-amber-300'}`}>
                 <CheckCircle2 className="w-3.5 h-3.5" />
-                {t('সকল এআই সাব-সিস্টেম সক্রিয়', 'All AI Subsystems Nominal')}
+                {apiHealth.modelLoaded
+                  ? t('লাইভ AI ব্যাকএন্ড সংযুক্ত', `Live AI Connected (${apiHealth.provider})`)
+                  : t('ডেমো সিমুলেটর প্রস্তুত (লাইভ AI-এর জন্য GEMINI_API_KEY সেট করুন)', 'Simulator Ready (set GEMINI_API_KEY for live AI)')}
               </span>
             </div>
           </div>

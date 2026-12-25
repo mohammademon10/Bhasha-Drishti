@@ -6,6 +6,7 @@ import {
 import { BDSL_W60_CLASSES, BdSLClass } from '../data/bdslLexicon';
 import { UniversalSpeechEngine } from '../utils/audioPlayer';
 import { useLanguage } from '../context/LanguageContext';
+import { useAppState } from '../context/AppStateContext';
 import { AppView } from './NavigationSidebar';
 
 interface SignDictionaryViewProps {
@@ -14,6 +15,7 @@ interface SignDictionaryViewProps {
 
 export const SignDictionaryView: React.FC<SignDictionaryViewProps> = ({ onNavigate }) => {
   const { t } = useLanguage();
+  const { sendToTranslator, settings } = useAppState();
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [selectedSign, setSelectedSign] = useState<BdSLClass | null>(null);
@@ -44,7 +46,8 @@ export const SignDictionaryView: React.FC<SignDictionaryViewProps> = ({ onNaviga
       sign.labelBn,
       'bn',
       () => setIsSpeakingId(sign.id),
-      () => setIsSpeakingId(null)
+      () => setIsSpeakingId(null),
+      { rate: settings.speechRate, pitch: settings.speechPitch }
     );
   };
 
@@ -271,6 +274,7 @@ export const SignDictionaryView: React.FC<SignDictionaryViewProps> = ({ onNaviga
 
               <button
                 onClick={() => {
+                  sendToTranslator(selectedSign.labelBn, selectedSign.glossEn);
                   setSelectedSign(null);
                   onNavigate('translator');
                 }}
