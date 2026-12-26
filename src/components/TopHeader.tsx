@@ -29,6 +29,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
     phrasebook: { bn: 'হাসপাতাল মেডিকেল ফ্রেজবুক', en: 'Hospital Medical Phrasebook', path: '/phrasebook' },
     history: { bn: 'কনসালটেশন সেশন হিস্ট্রি', en: 'Consultation Session History', path: '/history' },
     analytics: { bn: 'এআই মডেল অ্যানালিটিক্স ও মেমোরি', en: 'AI Model Analytics & SLA Benchmark', path: '/analytics' },
+    slides: { bn: 'প্রজেক্ট প্রেজেন্টেশন স্লাইড', en: 'Project Pitch Deck', path: '/slides' },
     settings: { bn: 'প্ল্যাটফর্ম সেটিংস ও প্রেফারেন্স', en: 'Platform Settings & Preferences', path: '/settings' },
     docs: { bn: 'টেকনিক্যাল ডকুমেন্টেশন ও পেপার', en: 'Technical Documentation & Specs', path: '/docs' }
   };

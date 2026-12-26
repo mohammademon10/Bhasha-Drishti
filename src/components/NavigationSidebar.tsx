@@ -2,7 +2,7 @@ import React from 'react';
 import { 
   LayoutDashboard, Video, MessageSquare, BookOpen, 
   Stethoscope, History, BarChart3, Settings, FileText,
-  ShieldCheck, ChevronLeft, ChevronRight, PlusCircle, Activity
+  ShieldCheck, ChevronLeft, ChevronRight, PlusCircle, Presentation
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 
@@ -14,6 +14,7 @@ export type AppView =
   | 'phrasebook' 
   | 'history' 
   | 'analytics' 
+  | 'slides'
   | 'settings' 
   | 'docs';
 
@@ -85,6 +86,13 @@ export const NavigationSidebar: React.FC<NavigationSidebarProps> = ({
       labelEn: 'AI Analytics',
       icon: BarChart3,
       badge: '93.4%'
+    },
+    {
+      id: 'slides' as AppView,
+      labelBn: 'প্রজেক্ট স্লাইড',
+      labelEn: 'Pitch Slides',
+      icon: Presentation,
+      badge: null
     }
   ];
 

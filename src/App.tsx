@@ -8,6 +8,7 @@ import { SignDictionaryView } from './components/SignDictionaryView';
 import { MedicalPhrasebookView } from './components/MedicalPhrasebookView';
 import { SessionHistoryView } from './components/SessionHistoryView';
 import { AnalyticsView } from './components/AnalyticsView';
+import { ProjectSlidesView } from './components/ProjectSlidesView';
 import { SettingsView } from './components/SettingsView';
 import { DocsPortalView } from './components/DocsPortalView';
 import { ModelInspectorModal } from './components/ModelInspectorModal';
@@ -42,6 +43,8 @@ function AppContent() {
         setCurrentView('history');
       } else if (target.includes('analytics')) {
         setCurrentView('analytics');
+      } else if (target.includes('slides') || target.includes('pitch')) {
+        setCurrentView('slides');
       } else if (target.includes('settings')) {
         setCurrentView('settings');
       } else if (target.includes('docs')) {
@@ -102,6 +105,7 @@ function AppContent() {
           {currentView === 'phrasebook' && <MedicalPhrasebookView onNavigate={handleViewChange} />}
           {currentView === 'history' && <SessionHistoryView />}
           {currentView === 'analytics' && <AnalyticsView />}
+          {currentView === 'slides' && <ProjectSlidesView onNavigate={handleViewChange} />}
           {currentView === 'settings' && <SettingsView />}
           {currentView === 'docs' && <DocsPortalView />}
         </main>

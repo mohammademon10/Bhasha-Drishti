@@ -1,0 +1,10 @@
+{
+  "name": "Bhasha Drishti (ভাষা দৃষ্টি)",
+  "description": "AI-powered real-time Bengali Sign Language (BdSL) to Bengali text & speech translation platform for SmartHospital accessibility by Team Tensor_Titan.",
+  "requestFramePermissions": [
+    "camera"
+  ],
+  "capabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
